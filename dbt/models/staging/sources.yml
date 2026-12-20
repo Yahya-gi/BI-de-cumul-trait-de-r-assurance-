@@ -1,0 +1,5 @@
+version: 2
+sources:
+  - name: staging          # tables alimentées par Spark Structured Streaming
+    schema: staging
+    tables: [{name: claims_clean}, {name: claims_rejected}, {name: treaties}, {name: dq_metrics}]

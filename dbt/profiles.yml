@@ -1,0 +1,4 @@
+reinsurance:
+  target: dev
+  outputs:
+    dev: {type: postgres, host: postgres, port: 5432, user: reinsurance, password: reinsurance, dbname: claims_db, schema: marts, threads: 2}

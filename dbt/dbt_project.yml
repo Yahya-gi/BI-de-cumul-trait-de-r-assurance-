@@ -1,0 +1,11 @@
+name: reinsurance
+version: "1.0.0"
+config-version: 2
+profile: reinsurance
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+models:
+  reinsurance:
+    staging: {+materialized: view, +schema: staging}   # vues sur les tables Spark
+    marts: {+materialized: table, +schema: marts}      # modèle dimensionnel + marts

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Réassurance · Suivi des traités</title>
+<style>
+/* Charte : vert (dégradés, foncé pour textes/boutons) · gris foncé · blanc */
+:root{--g900:#0b3d2e;--g800:#14573f;--g700:#1f7a55;--g500:#2f9e6f;--g300:#7cc4a1;--g200:#bfe3d0;--g100:#e6f4ec;--k900:#2b2f2d;--k700:#5a605d;--k400:#9aa09d}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,"Segoe UI",Arial,sans-serif;color:var(--k900);background:#fff}
+header{background:linear-gradient(90deg,var(--g900),var(--g700));color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:18px;font-weight:600}header small{opacity:.85;margin-left:10px}
+.btn{background:var(--g900);color:#fff;border:0;border-radius:6px;padding:7px 14px;cursor:pointer;font:inherit}
+.btn:hover{background:var(--g700)}.btn.ghost{background:#fff;color:var(--g900);border:1px solid var(--g900)}
+header .btn{background:#fff;color:var(--g900)}header .btn.off{background:transparent;color:#fff;border:1px solid #fff}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 24px;border-bottom:1px solid var(--g200);background:linear-gradient(#fff,var(--g100))}
+.bar input[type=date],select{border:1px solid var(--k400);border-radius:6px;padding:6px 8px;font:inherit;color:var(--k900);background:#fff}
+.ms{position:relative}.ms summary{list-style:none;cursor:pointer;border:1px solid var(--k400);border-radius:6px;padding:6px 10px;background:#fff;user-select:none}
+.ms[open] summary{border-color:var(--g900)}.ms summary b{color:var(--g700)}
+.ms-list{position:absolute;z-index:20;top:34px;left:0;min-width:230px;max-height:260px;overflow:auto;background:#fff;border:1px solid var(--g700);border-radius:6px;padding:6px;box-shadow:0 6px 18px rgba(11,61,46,.2)}
+.ms-list label{display:block;padding:3px 6px;cursor:pointer;white-space:nowrap}.ms-list label:hover{background:var(--g100)}
+nav{display:flex;gap:4px;padding:10px 24px 0}nav button{border:0;background:none;padding:9px 16px;cursor:pointer;font:inherit;color:var(--k700);border-bottom:3px solid transparent}
+nav button.on{color:var(--g900);font-weight:600;border-color:var(--g900)}
+main{padding:16px 24px 40px}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{border:1px solid var(--g200);border-left:5px solid var(--g800);border-radius:8px;padding:10px 12px;background:#fff}
+.kpi span{display:block;color:var(--k700);font-size:12px}.kpi b{font-size:21px;color:var(--g900)}.kpi i{font-style:normal;color:var(--k700);font-size:12px}
+.grid{display:grid;gap:14px;grid-template-columns:2fr 1fr;margin-bottom:14px}.grid.two{grid-template-columns:1fr 1fr}
+@media(max-width:1000px){.grid,.grid.two{grid-template-columns:1fr}}
+.card{border:1px solid var(--g200);border-radius:8px;padding:12px;background:#fff;min-width:0}
+.card h3{margin:0 0 8px;font-size:14px;color:var(--g900);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.seg button{border:1px solid var(--g900);background:#fff;color:var(--g900);padding:3px 10px;cursor:pointer;font:inherit;font-size:12px}
+.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}.seg button.on{background:var(--g900);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.chip{border:2px solid;border-radius:14px;padding:2px 10px;cursor:pointer;background:#fff;font-size:12px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}th{background:var(--g900);color:#fff;text-align:left;padding:7px 8px;font-weight:600;white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--g100)}tr:nth-child(even) td{background:var(--g100)}td.n,th.n{text-align:right}.scroll{overflow-x:auto}
+.prog{background:var(--g200);border-radius:5px;height:14px;min-width:90px;position:relative;overflow:hidden}.prog div{height:100%;background:linear-gradient(90deg,var(--g500),var(--g900))}
+.muted{color:var(--k700)}
+</style></head>
+<body><div id="root"></div>
+<script src="vendor/react.js"></script><script src="vendor/react-dom.js"></script>
+<script src="vendor/echarts.js"></script><script src="vendor/babel.js"></script>
+<script>
+  /* Babel 8 compile le JSX avec des "import" par défaut (page blanche) : on force le mode classique */
+  Babel.registerPreset('react-classic', { presets: [[Babel.availablePresets.react, { runtime: 'classic' }]] });
+</script>
+<script type="text/babel" data-presets="react-classic" src="app.jsx"></script>
+</body></html>

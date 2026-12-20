@@ -1,0 +1,115 @@
+# Pipeline réassurance : Générateur -> Kafka -> Spark SS -> PostgreSQL(staging) -> dbt (Airflow) -> API/React
+# Variables utiles (mode démo) : PERIOD_SEC=20 BACKFILL_DAYS=30 docker compose up -d
+x-pg: &pgenv {PG_DSN: "host=postgres dbname=claims_db user=reinsurance password=reinsurance"}
+
+services:
+  kafka:
+    image: apache/kafka:latest
+    container_name: kafka
+    ports: ["29092:29092"]                      # accès hôte ; interne = kafka:9092
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://kafka:9092,CONTROLLER://kafka:9093,PLAINTEXT_HOST://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list"]
+      interval: 10s
+      retries: 12
+    networks: [pipe]
+
+  postgres:
+    image: postgres:latest                      # PG18+ : données dans /var/lib/postgresql/<version>
+    container_name: postgres
+    environment: {POSTGRES_USER: reinsurance, POSTGRES_PASSWORD: reinsurance, POSTGRES_DB: claims_db}
+    ports: ["5433:5432"]
+    volumes:
+      - pg_data:/var/lib/postgresql          # PG18+ : monter le parent, pas /data
+      - ./sql/init_staging.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reinsurance -d claims_db"]
+      interval: 5s
+      retries: 10
+    networks: [pipe]
+
+  generator:                                    # étapes 1-2 : génération -> Kafka
+    image: jupyter/pyspark-notebook:latest
+    container_name: generator
+    restart: on-failure
+    healthcheck: {disable: true}
+    working_dir: /app
+    command: bash -c "pip install -q -r requirements.txt && python -m generator.producer"
+    environment: {KAFKA_BOOTSTRAP: "kafka:9092", PERIOD_SEC: "${PERIOD_SEC:-300}", BACKFILL_DAYS: "${BACKFILL_DAYS:-90}"}
+    volumes: ["./generator:/app/generator", "./requirements.txt:/app/requirements.txt"]
+    depends_on: {kafka: {condition: service_healthy}}
+    networks: [pipe]
+
+  spark:                                        # étape 3 : Structured Streaming (nettoyage avancé)
+    image: jupyter/pyspark-notebook:latest
+    container_name: spark
+    restart: on-failure
+    healthcheck: {disable: true}
+    working_dir: /app
+    command: bash /app/spark/run.sh
+    environment: {KAFKA_BOOTSTRAP: "kafka:9092", TRIGGER_SEC: "${TRIGGER_SEC:-30}", MAX_OFFSETS: "20000", LATE_HOURS: "24"}
+    volumes:
+      - ./spark:/app/spark
+      - spark_ckpt:/home/jovyan/work            # checkpoints (le volume hérite des droits jovyan)
+    depends_on:
+      kafka: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      generator: {condition: service_started}
+    networks: [pipe]
+
+  airflow:                                      # étape 4 : orchestration dbt toutes les 5 min
+    image: apache/airflow:latest
+    container_name: airflow
+    command: standalone
+    ports: ["8080:8080"]
+    environment:
+      _PIP_ADDITIONAL_REQUIREMENTS: dbt-postgres          # installé au démarrage (usage local/dev)
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"   # Airflow 3 : pas de login (local uniquement)
+    volumes: ["./airflow/dags:/opt/airflow/dags", "./dbt:/opt/dbt"]
+    depends_on: {postgres: {condition: service_healthy}}
+    networks: [pipe]
+
+  dbt:                                          # exécution manuelle : ./run.sh dbt run
+    image: ghcr.io/dbt-labs/dbt-postgres:latest
+    profiles: ["tools"]
+    working_dir: /usr/app
+    environment: {DBT_PROFILES_DIR: /usr/app, DBT_TARGET_PATH: /tmp/target, DBT_LOG_PATH: /tmp/logs}
+    volumes: ["./dbt:/usr/app"]
+    depends_on: {postgres: {condition: service_healthy}}
+    networks: [pipe]
+
+  api:                                          # étape 6 : API FastAPI + dashboard React (http://localhost:8000)
+    image: jupyter/pyspark-notebook:latest
+    container_name: api
+    restart: on-failure
+    healthcheck: {disable: true}
+    working_dir: /app
+    command: bash -c "pip install -q fastapi uvicorn psycopg2-binary && python -m uvicorn api.main:app --host 0.0.0.0 --port 8000"
+    environment: *pgenv
+    ports: ["8000:8000"]
+    volumes: ["./api:/app/api:ro", "./dashboard:/app/dashboard:ro"]
+    depends_on: {postgres: {condition: service_healthy}}
+    networks: [pipe]
+
+  pgadmin:                                      # optionnel : http://localhost:5050
+    image: dpage/pgadmin4:latest
+    profiles: ["tools"]
+    environment: {PGADMIN_DEFAULT_EMAIL: admin@local.dev, PGADMIN_DEFAULT_PASSWORD: admin}
+    ports: ["5050:80"]
+    networks: [pipe]
+
+volumes: {pg_data: {}, spark_ckpt: {}}
+networks: {pipe: {driver: bridge}}

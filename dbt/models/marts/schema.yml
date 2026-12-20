@@ -1,0 +1,12 @@
+version: 2
+models:
+  - name: dim_treaty
+    columns:
+      - {name: treaty_id, tests: [unique, not_null]}
+      - {name: structure, tests: [{accepted_values: {values: [QUOTA_SHARE, SURPLUS, XOL_RISK, XOL_CAT, STOP_LOSS, XOL_AGGREGATE]}}]}
+  - name: fact_claims
+    columns:
+      - {name: claim_id, tests: [unique, not_null]}
+      - {name: treaty_id, tests: [not_null, {relationships: {to: ref('dim_treaty'), field: treaty_id}}]}
+      - {name: status, tests: [{accepted_values: {values: [open, closed, reopened, unknown]}}]}
+      - {name: gross_mad, tests: [not_null]}
